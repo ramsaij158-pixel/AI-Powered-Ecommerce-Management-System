@@ -1,0 +1,12 @@
+import 'dotenv/config';
+import mongoose from 'mongoose';
+import {app} from './app.js';
+import {models} from './models.js';
+if(!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw Error('Set JWT_SECRET to at least 32 random characters.');
+if(!process.env.MONGODB_URI)throw Error('Set MONGODB_URI (replica set required), or use npm run dev.');
+if(process.env.NODE_ENV==='production'&&(!process.env.SITE_URL?.startsWith('https://')||process.env.SITE_URL.includes('localhost')))throw Error('Set SITE_URL to your public HTTPS origin.');
+if(process.env.RAZORPAY_KEY_ID&&!process.env.RAZORPAY_KEY_ID.startsWith('rzp_test_'))throw Error('Only Razorpay test credentials are permitted.');
+await mongoose.connect(process.env.MONGODB_URI);
+await Promise.all(models.map(m=>m.init()));
+const server=app.listen(process.env.PORT||3005,()=>console.log(`ATELIER running at ${process.env.SITE_URL||'http://localhost:3005'}`));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(async()=>{await mongoose.disconnect();process.exit(0);}));

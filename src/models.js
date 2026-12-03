@@ -1,0 +1,17 @@
+import mongoose from 'mongoose';
+const { Schema, model } = mongoose;
+const opts = { timestamps: true };
+const userSchema = new Schema({ name: {type:String,required:true}, email:{type:String,required:true,unique:true}, password:{type:String,required:true,select:false}, role:{type:String,enum:['customer','admin'],default:'customer'}, active:{type:Boolean,default:true}, address:{type:String,default:''} }, opts);
+userSchema.set('toJSON',{transform:(_doc,ret)=>{delete ret.password;return ret;}});
+export const User=model('User',userSchema);
+export const Category=model('Category',new Schema({name:{type:String,unique:true,required:true}},opts));
+export const Product=model('Product',new Schema({name:{type:String,required:true},description:{type:String,required:true},category:{type:Schema.Types.ObjectId,ref:'Category',required:true},price:{type:Number,min:1,required:true},discount:{type:Number,min:0,max:80,default:0},discountActive:{type:Boolean,default:false},stock:{type:Number,min:0,default:0},image:{type:String,required:true},active:{type:Boolean,default:true},featured:{type:Boolean,default:false},sizes:{type:[String],default:['S','M','L','XL']}},opts));
+const item = new Schema({product:{type:Schema.Types.ObjectId,ref:'Product',required:true},quantity:{type:Number,min:1,max:20,required:true},size:{type:String,required:true}}, {_id:false});
+export const Cart=model('Cart',new Schema({user:{type:Schema.Types.ObjectId,ref:'User',unique:true},items:[item]},opts));
+export const Order=model('Order',new Schema({user:{type:Schema.Types.ObjectId,ref:'User',required:true},idempotencyKey:{type:String,required:true},items:[{product:{type:Schema.Types.ObjectId,ref:'Product'},name:String,price:Number,quantity:Number,size:String,image:String}],subtotal:Number,discount:Number,shipping:Number,total:Number,address:{name:String,line:String,city:String,postal:String,phone:String},method:{type:String,enum:['cod','simulated','simulated_upi','simulated_card','razorpay']},paymentStatus:{type:String,enum:['pending','paid','failed','simulated'],default:'pending'},status:{type:String,enum:['pending','confirmed','packed','processing','shipped','delivered','cancelled'],default:'pending'},razorpayOrderId:String},opts).index({user:1,idempotencyKey:1},{unique:true}));
+export const Payment=model('Payment',new Schema({order:{type:Schema.Types.ObjectId,ref:'Order',unique:true},user:{type:Schema.Types.ObjectId,ref:'User'},method:String,amount:Number,status:String,providerId:{type:String,unique:true,sparse:true}},opts));
+export const Newsletter=model('Newsletter',new Schema({email:{type:String,unique:true}},opts));
+export const Contact=model('Contact',new Schema({name:String,email:String,message:String},opts));
+export const Image=model('Image',new Schema({name:{type:String,unique:true},data:{type:Buffer,select:false}},opts));
+export const models=[Image,User,Category,Product,Cart,Order,Payment,Newsletter,Contact];
+export const priceOf=p=>Math.round(p.price*(100-(p.discountActive?p.discount:0))/100);
